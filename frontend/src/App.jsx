@@ -292,7 +292,7 @@ function App() {
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <h1 className="text-xl font-semibold">
-                DevOpsFlow Dashboard
+                DevOpsFlow Dashboard — CI/CD Enabled
               </h1>
 
               <p className="mt-1 text-sm text-slate-400">
