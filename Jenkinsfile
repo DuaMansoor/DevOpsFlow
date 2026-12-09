@@ -94,10 +94,12 @@ pipeline {
             }
         }
 
+        
         stage('Deploy Containers') {
             environment {
                 MONGO_ROOT_PASSWORD = credentials('devopsflow-mongo-password')
                 JWT_SECRET = credentials('devopsflow-jwt-secret')
+                JENKINS_API_TOKEN = credentials('devopsflow-jenkins-api-token')
             }
 
             steps {
@@ -105,6 +107,7 @@ pipeline {
                 bat 'docker compose -p devopsflow -f compose.yaml ps'
             }
         }
+
 
         stage('Verify Deployment') {
             steps {
