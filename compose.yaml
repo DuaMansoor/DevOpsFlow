@@ -41,7 +41,7 @@ services:
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in the root .env file}
       MONGODB_URI: "mongodb://devopsflow_admin:${MONGO_ROOT_PASSWORD}@mongodb:27017/devopsflow?authSource=admin"
-      JENKINS_URL: ${JENKINS_URL:-http://host.docker.internal:9090}
+      JENKINS_URL: ${DEVOPSFLOW_JENKINS_URL:-http://host.docker.internal:9090}
       JENKINS_USERNAME: ${JENKINS_USERNAME:-devopsflow-reader}
       JENKINS_API_TOKEN: ${JENKINS_API_TOKEN:-}
       JENKINS_JOB: ${JENKINS_JOB:-DevOpsFlow-CICD}
