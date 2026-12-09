@@ -95,6 +95,7 @@ pipeline {
         }
 
         
+        
         stage('Deploy Containers') {
             environment {
                 MONGO_ROOT_PASSWORD = credentials('devopsflow-mongo-password')
@@ -103,8 +104,17 @@ pipeline {
             }
 
             steps {
-                bat 'docker compose -p devopsflow -f compose.yaml up -d --no-build'
-                bat 'docker compose -p devopsflow -f compose.yaml ps'
+                bat 'kubectl --context=minikube apply -f kubernetes/dashboard-rbac.yaml'
+
+                bat 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File kubernetes/refresh-dashboard-credentials.ps1'
+
+                bat 'docker compose -p devopsflow -f compose.yaml -f compose.kubernetes.yaml config --quiet'
+
+                bat 'docker compose -p devopsflow -f compose.yaml -f compose.kubernetes.yaml up -d --no-build'
+
+                bat 'docker compose -p devopsflow -f compose.yaml -f compose.kubernetes.yaml ps'
+
+                bat 'docker exec devopsflow-backend node -e "require(\'fs\').accessSync(\'/run/devopsflow-kubernetes/config.json\'); console.log(\'Kubernetes credentials accessible\')"'
             }
         }
 
