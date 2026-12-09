@@ -149,6 +149,47 @@ pipeline {
                 '''
             }
         }
+
+        stage('Deploy to Kubernetes') {
+            steps {
+                powershell '''
+                    $ErrorActionPreference = "Stop"
+
+                    $image = "devopsflow-demo:build-$env:BUILD_NUMBER"
+
+                    Write-Host "Checking Kubernetes cluster..."
+                    kubectl --context=minikube get nodes
+                    if ($LASTEXITCODE -ne 0) { exit 1 }
+
+                    Write-Host "Building demo Docker image..."
+                    docker build -t $image ./demo-app
+                    if ($LASTEXITCODE -ne 0) { exit 1 }
+
+                    Write-Host "Loading image into Minikube..."
+                    minikube -p minikube image load $image
+                    if ($LASTEXITCODE -ne 0) { exit 1 }
+
+                    Write-Host "Deploying application to Kubernetes..."
+                    $manifest = kubectl --context=minikube set image -f kubernetes/deployment.yaml "demo-app=$image" --local -o yaml
+                    if ($LASTEXITCODE -ne 0) { exit 1 }
+
+                    $manifest | kubectl --context=minikube -n default apply -f -
+                    if ($LASTEXITCODE -ne 0) { exit 1 }
+
+                    kubectl --context=minikube -n default apply -f kubernetes/service.yaml
+                    if ($LASTEXITCODE -ne 0) { exit 1 }
+
+                    Write-Host "Verifying Kubernetes deployment..."
+                    kubectl --context=minikube -n default rollout status deployment/devopsflow-demo --timeout=180s
+                    if ($LASTEXITCODE -ne 0) { exit 1 }
+
+                    kubectl --context=minikube -n default get pods -l app=devopsflow-demo
+                    if ($LASTEXITCODE -ne 0) { exit 1 }
+
+                    Write-Host "Kubernetes deployment successful!"
+                '''
+            }
+        }
     }
 
     post {
