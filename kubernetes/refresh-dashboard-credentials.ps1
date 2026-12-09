@@ -36,7 +36,7 @@ $config = @{
 } | ConvertTo-Json -Compress
 
 $configPath = Join-Path $configDir "config.json"
-$tempPath = Join-Path $configDir "config.tmp"
+$tempPath = Join-Path $configDir ("config-" + [Guid]::NewGuid().ToString() + ".tmp")
 
 [System.IO.File]::WriteAllText($tempPath, $config)
 

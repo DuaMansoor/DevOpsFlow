@@ -11,6 +11,7 @@ import Auth from "./pages/Auth";
 
 import PipelineStatusCards from "./components/PipelineStatusCards";
 import JenkinsOverview from "./components/JenkinsOverview";
+import KubernetesOverview from "./components/KubernetesOverview";
 import RecentPipelineActivity from "./components/RecentPipelineActivity";
 
 import {
@@ -219,6 +220,7 @@ function App() {
               Dashboard Overview
             </h2>
             <JenkinsOverview />
+            <KubernetesOverview />
 
             {/* Dashboard Statistics */}
             <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
