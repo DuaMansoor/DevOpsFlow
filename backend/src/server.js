@@ -16,6 +16,8 @@ const connectDB = require("./config/db");
 // Import routes from both branches
 const authRoutes = require("./routes/authRoutes");
 const pipelineRoutes = require("./routes/pipelineRoutes");
+const jenkinsRoutes = require("./routes/jenkinsRoutes");
+const kubernetesRoutes = require("./routes/kubernetesRoutes");
 
 // Initialize Express
 const app = express();
@@ -43,6 +45,9 @@ app.use("/api/auth", authRoutes);
 
 // Pipeline routes
 app.use("/api/pipelines", pipelineRoutes);
+// Jenkins routes
+app.use("/api/jenkins", jenkinsRoutes);
+app.use("/api/kubernetes", kubernetesRoutes);
 
 // Health check endpoint
 app.get("/api/health", (req, res) => {

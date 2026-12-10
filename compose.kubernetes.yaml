@@ -1,0 +1,13 @@
+
+services:
+  backend:
+    environment:
+      KUBERNETES_CONFIG_FILE: /run/devopsflow-kubernetes/config.json
+
+    volumes:
+      - type: bind
+        source: "${USERPROFILE}/.devopsflow-kubernetes"
+        target: /run/devopsflow-kubernetes
+        read_only: true
+        bind:
+          create_host_path: false

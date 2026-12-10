@@ -1,84 +1,95 @@
+import { useEffect, useState } from "react";
+import api from "../services/api";
 
-import { useState } from "react";
+// Browser-facing Jenkins URL (not the internal Docker address).
+const JENKINS_BROWSER_URL = (
+  import.meta.env.VITE_JENKINS_BROWSER_URL || "http://localhost:9090"
+).replace(/\/+$/, "");
 
-const initialBuilds = [
-  {
-    id: "b1",
-    buildNumber: 105,
-    pipeline: "Frontend CI Pipeline",
-    branch: "main",
-    status: "success",
-    timestamp: "2026-11-20T09:30:00",
-    duration: "2m 35s",
-    logs: [
-      "[INFO] Starting Jenkins build #105",
-      "[INFO] Cloning GitHub repository...",
-      "[INFO] Installing dependencies...",
-      "[INFO] Running tests...",
-      "[INFO] Building application...",
-      "[SUCCESS] Build completed successfully.",
-    ],
-  },
-  {
-    id: "b2",
-    buildNumber: 104,
-    pipeline: "Backend Deployment",
-    branch: "dev",
-    status: "failed",
-    timestamp: "2026-11-19T14:15:00",
-    duration: "1m 48s",
-    logs: [
-      "[INFO] Starting Jenkins build #104",
-      "[INFO] Cloning repository...",
-      "[INFO] Installing dependencies...",
-      "[ERROR] Unit tests failed.",
-      "[FAILED] Build terminated.",
-    ],
-  },
-  {
-    id: "b3",
-    buildNumber: 103,
-    pipeline: "Docker Build Pipeline",
-    branch: "main",
-    status: "running",
-    timestamp: "2026-11-19T11:00:00",
-    duration: "In progress",
-    logs: [
-      "[INFO] Starting Jenkins build #103",
-      "[INFO] Preparing Docker build...",
-      "[INFO] Building container image...",
-      "[INFO] Waiting for completion...",
-    ],
-  },
-  {
-    id: "b4",
-    buildNumber: 102,
-    pipeline: "Frontend CI Pipeline",
-    branch: "main",
-    status: "success",
-    timestamp: "2026-11-18T10:20:00",
-    duration: "3m 12s",
-    logs: [
-      "[INFO] Starting Jenkins build #102",
-      "[INFO] Running npm install...",
-      "[INFO] Running production build...",
-      "[SUCCESS] Build completed successfully.",
-    ],
-  },
-];
+function getStatus(build) {
+  if (build.building) return "running";
+  switch (build.result) {
+    case "SUCCESS": return "success";
+    case "FAILURE": return "failed";
+    case "UNSTABLE": return "unstable";
+    case "ABORTED": return "aborted";
+    case "NOT_BUILT": return "not built";
+    default: return "unknown";
+  }
+}
+
+function formatDuration(ms, building) {
+  if (building) return "In progress";
+  if (!Number.isFinite(ms) || ms < 0) return "Not available";
+  const seconds = Math.round(ms / 1000);
+  const minutes = Math.floor(seconds / 60);
+  return minutes ? `${minutes}m ${seconds % 60}s` : `${seconds}s`;
+}
 
 const statusStyles = {
   success: "bg-green-500/10 text-green-400",
   failed: "bg-red-500/10 text-red-400",
   running: "bg-blue-500/10 text-blue-400",
-  pending: "bg-yellow-500/10 text-yellow-400",
+  unstable: "bg-yellow-500/10 text-yellow-400",
+  aborted: "bg-slate-700 text-slate-300",
+  "not built": "bg-slate-700 text-slate-300",
+  unknown: "bg-slate-700 text-slate-300",
 };
 
 export default function BuildHistory() {
-  const [builds] = useState(initialBuilds);
+  const [builds, setBuilds] = useState([]);
+  const [lastUpdated, setLastUpdated] = useState(null);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
   const [selectedBuild, setSelectedBuild] = useState(null);
   const [statusFilter, setStatusFilter] = useState("all");
   const [search, setSearch] = useState("");
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let timer;
+
+    async function loadBuilds() {
+      try {
+        const { data } = await api.get("/jenkins/builds", {
+          signal: controller.signal,
+          timeout: 15000,
+        });
+        if (controller.signal.aborted) return;
+        if (typeof data.name !== "string" || !Array.isArray(data.builds)) {
+          throw new Error("Invalid Jenkins API response");
+        }
+
+        setBuilds(data.builds.map((build) => ({
+          id: `${data.name}-${build.number}`,
+          buildNumber: build.number,
+          pipeline: data.name,
+          status: getStatus(build),
+          timestamp: build.timestamp,
+          duration: formatDuration(build.duration, build.building),
+          consoleUrl: `${JENKINS_BROWSER_URL}/job/${encodeURIComponent(data.name)}/${build.number}/console`,
+        })));
+        setLastUpdated(new Date());
+        setError("");
+      } catch (err) {
+        if (controller.signal.aborted) return;
+        setError(err.response?.status === 401
+          ? "Your session has expired. Please sign in again."
+          : "Unable to load Jenkins builds. Retrying automatically.");
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+          timer = setTimeout(loadBuilds, 10000);
+        }
+      }
+    }
+
+    loadBuilds();
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, []);
 
   const filteredBuilds = builds
     .filter(
@@ -87,7 +98,7 @@ export default function BuildHistory() {
         build.status === statusFilter
     )
     .filter((build) =>
-      `${build.pipeline} ${build.buildNumber} ${build.branch}`
+      `${build.pipeline} ${build.buildNumber}`
         .toLowerCase()
         .includes(search.toLowerCase())
     )
@@ -97,7 +108,7 @@ export default function BuildHistory() {
     );
 
   const formatDate = (date) =>
-    new Date(date).toLocaleString();
+    Number.isFinite(date) ? new Date(date).toLocaleString() : "Not available";
 
   return (
     <main className="p-6 text-white md:p-8">
@@ -110,9 +121,20 @@ export default function BuildHistory() {
           <p className="mt-2 text-slate-400">
             Monitor CI/CD build execution and view logs.
           </p>
-          <p className="mt-2 text-xs text-yellow-400">
-            Demo mode: Build records and logs are simulated.
+          <p className="mt-2 text-xs text-cyan-400">
+            Live Jenkins build history · Refreshes every 10 seconds after each request.
           </p>
+          {lastUpdated && (
+            <p className="mt-1 text-xs text-slate-400">
+              Last updated: {lastUpdated.toLocaleTimeString()}
+            </p>
+          )}
+          {loading && <p role="status" className="mt-2 text-sm text-slate-400">Loading Jenkins builds...</p>}
+          {error && (
+            <p role="alert" className="mt-2 text-sm text-red-400">
+              {error} {lastUpdated && "Showing last retrieved results."}
+            </p>
+          )}
         </header>
 
         {/* Summary Cards */}
@@ -146,7 +168,7 @@ export default function BuildHistory() {
                 {stat.label}
               </p>
               <p className="mt-3 text-3xl font-bold text-cyan-400">
-                {stat.value}
+                {lastUpdated ? stat.value : "—"}
               </p>
             </div>
           ))}
@@ -156,7 +178,7 @@ export default function BuildHistory() {
         <div className="flex flex-col gap-4 sm:flex-row">
           <input
             type="text"
-            placeholder="Search pipeline, build number, branch..."
+            placeholder="Search pipeline or build number..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="flex-1 rounded-lg border border-slate-700 bg-slate-900 p-3 outline-none focus:border-cyan-500"
@@ -173,7 +195,10 @@ export default function BuildHistory() {
             <option value="success">Success</option>
             <option value="failed">Failed</option>
             <option value="running">Running</option>
-            <option value="pending">Pending</option>
+            <option value="unstable">Unstable</option>
+            <option value="aborted">Aborted</option>
+            <option value="not built">Not built</option>
+            <option value="unknown">Unknown</option>
           </select>
         </div>
 
@@ -181,7 +206,7 @@ export default function BuildHistory() {
         <section className="overflow-hidden rounded-xl border border-slate-800 bg-slate-900">
           <div className="border-b border-slate-800 p-5">
             <h2 className="text-xl font-semibold">
-              Build Records ({filteredBuilds.length})
+              Build Records ({lastUpdated ? filteredBuilds.length : "—"})
             </h2>
           </div>
 
@@ -191,7 +216,6 @@ export default function BuildHistory() {
                 <tr>
                   <th className="p-4">Build #</th>
                   <th className="p-4">Pipeline</th>
-                  <th className="p-4">Branch</th>
                   <th className="p-4">Status</th>
                   <th className="p-4">Started At</th>
                   <th className="p-4">Duration</th>
@@ -213,15 +237,11 @@ export default function BuildHistory() {
                       {build.pipeline}
                     </td>
 
-                    <td className="p-4 text-slate-400">
-                      {build.branch}
-                    </td>
-
                     <td className="p-4">
                       <span
                         className={`rounded-full px-3 py-1 text-xs font-semibold capitalize ${
                           statusStyles[build.status] ||
-                          statusStyles.pending
+                          statusStyles.unknown
                         }`}
                       >
                         {build.status}
@@ -250,10 +270,10 @@ export default function BuildHistory() {
                 {filteredBuilds.length === 0 && (
                   <tr>
                     <td
-                      colSpan={7}
+                      colSpan={6}
                       className="p-8 text-center text-slate-400"
                     >
-                      No matching build records found.
+                      {loading ? "Loading builds..." : !lastUpdated && error ? "Build history is unavailable." : "No matching build records found."}
                     </td>
                   </tr>
                 )}
@@ -294,13 +314,21 @@ export default function BuildHistory() {
                   className="rounded-lg bg-slate-800 px-3 py-2 text-slate-300 hover:bg-slate-700"
                   aria-label="Close build logs"
                 >
-                  ✕
+                  ×
                 </button>
               </div>
 
-              <pre className="max-h-96 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-slate-800 bg-slate-950 p-5 font-mono text-sm leading-7 text-green-400">
-                {selectedBuild.logs.join("\n")}
-              </pre>
+              <div className="rounded-lg border border-slate-800 bg-slate-950 p-5 text-sm text-slate-300">
+                <p>Open the real console output in Jenkins. Jenkins may ask you to sign in.</p>
+                <a
+                  href={selectedBuild.consoleUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-4 inline-block rounded-lg bg-cyan-500/10 px-4 py-2 font-medium text-cyan-400 hover:bg-cyan-500/20"
+                >
+                  Open Jenkins Console
+                </a>
+              </div>
 
               <div className="mt-5 flex justify-end">
                 <button

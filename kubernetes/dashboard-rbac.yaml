@@ -1,0 +1,36 @@
+
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: devopsflow-reader
+  namespace: default
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: devopsflow-reader
+  namespace: default
+rules:
+  - apiGroups: [""]
+    resources: ["pods", "services"]
+    verbs: ["get", "list"]
+
+  - apiGroups: ["apps"]
+    resources: ["deployments", "replicasets"]
+    verbs: ["get", "list"]
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: devopsflow-reader
+  namespace: default
+subjects:
+  - kind: ServiceAccount
+    name: devopsflow-reader
+    namespace: default
+roleRef:
+  kind: Role
+  name: devopsflow-reader
+  apiGroup: rbac.authorization.k8s.io

@@ -4,18 +4,16 @@ import { useEffect, useState } from "react";
 import Sidebar from "./components/Sidebar";
 import Pipelines from "./pages/Pipelines";
 import Containers from "./pages/Containers";
-import Deployments from "./pages/Deployments";
 import BuildHistory from "./pages/BuildHistory";
 import Settings from "./pages/Settings";
 import Auth from "./pages/Auth";
 
 import PipelineStatusCards from "./components/PipelineStatusCards";
+import JenkinsOverview from "./components/JenkinsOverview";
+import KubernetesOverview from "./components/KubernetesOverview";
 import RecentPipelineActivity from "./components/RecentPipelineActivity";
 
-import {
-  initialContainers,
-  initialDeployments,
-} from "./data/mockInfrastructure";
+import { initialContainers } from "./data/mockInfrastructure";
 
 const API_BASE = (
   import.meta.env.VITE_API_URL || "http://localhost:5000"
@@ -24,7 +22,9 @@ const API_BASE = (
   .replace(/\/+$/, "");
 
 // Works whether VITE_API_URL ends in /api or not
-const API_URL = API_BASE.endsWith("/api") ? API_BASE : `${API_BASE}/api`;
+const API_URL = API_BASE.endsWith("/api")
+  ? API_BASE
+  : `${API_BASE}/api`;
 
 // Initial pipeline data
 const initialPipelines = [
@@ -66,10 +66,6 @@ function App() {
 
   const [containers, setContainers] = useState(
     initialContainers
-  );
-
-  const [deployments, setDeployments] = useState(
-    initialDeployments
   );
 
   // Check existing login session when application loads
@@ -129,10 +125,6 @@ function App() {
     {
       title: "Active Containers",
       value: activeContainers,
-    },
-    {
-      title: "Deployments",
-      value: deployments.length,
     },
   ];
 
@@ -198,10 +190,21 @@ function App() {
 
       case "deployments":
         return (
-          <Deployments
-            deployments={deployments}
-            setDeployments={setDeployments}
-          />
+          <main className="mx-auto max-w-7xl p-6 md:p-8">
+            <h1 className="mb-2 text-3xl font-bold">
+              Kubernetes Deployments
+            </h1>
+
+            <p className="mb-6 text-slate-400">
+              Monitor live Kubernetes deployments, pods and services.
+            </p>
+
+            <p className="mb-4 text-sm text-cyan-400">
+              Live monitoring mode — Read-only access
+            </p>
+
+            <KubernetesOverview />
+          </main>
         );
 
       case "history":
@@ -217,6 +220,9 @@ function App() {
             <h2 className="mb-6 text-2xl font-semibold">
               Dashboard Overview
             </h2>
+
+            <JenkinsOverview />
+            <KubernetesOverview />
 
             {/* Dashboard Statistics */}
             <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
